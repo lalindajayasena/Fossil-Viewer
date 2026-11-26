@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fossil-viewer-v55';
+const CACHE_NAME = 'fossil-viewer-v56';
 
 const URLS_TO_CACHE = [
   './',

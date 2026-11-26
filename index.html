@@ -127,7 +127,7 @@
     color: var(--text-secondary);
   }
   #centerUploadMsg.error { color: #c0392b; }
-  #updateAppBtn, #welcomePicsBtn {
+  #updateAppBtn, #welcomePicsBtn, #galleryWelcomeBtn {
     margin-top: 14px;
     background: transparent;
     border: 1px solid var(--icon-border);
@@ -138,7 +138,8 @@
     font-family: inherit;
     cursor: pointer;
   }
-  #updateAppBtn:active, #welcomePicsBtn:active { background: var(--icon-pressed-bg); }
+  #updateAppBtn:active, #welcomePicsBtn:active, #galleryWelcomeBtn:active { background: var(--icon-pressed-bg); }
+  #galleryWelcomeBtn { font-size: 14.5px; padding: 10px 22px; border-color: var(--accent); color: var(--text-primary); }
   #appVersionLabel {
     margin-top: 8px;
     font-size: 11px;
@@ -573,6 +574,41 @@
   .annot-row-label { flex: 1; min-width: 0; font-size: 13.5px; color: var(--icon-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #annotList { margin-top: 10px; }
   #annotNote { font-size: 12px; color: var(--text-secondary); margin-top: 8px; line-height: 1.5; }
+  /* --- My models gallery --- */
+  #galleryOverlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 52; display: none; flex-direction: column;
+    background: var(--overlay-bg);
+  }
+  #galleryOverlay.open { display: flex; }
+  #galleryHeader { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 8px; flex-shrink: 0; }
+  #galleryTitle { font-size: 18px; font-weight: 700; color: var(--text-primary); }
+  #galleryClose { background: var(--close-btn-bg); border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 15px; color: var(--icon-text); }
+  #galleryTools { display: flex; align-items: center; gap: 10px; padding: 4px 16px 0; flex-shrink: 0; }
+  #galleryFilter {
+    flex: 1; min-width: 0; padding: 9px 12px; border-radius: 9px;
+    border: 1px solid var(--icon-border); background: var(--panel-bg); color: var(--text-primary);
+    font-family: inherit; font-size: 14px;
+  }
+  #galleryStorage { padding: 8px 16px 0; font-size: 12px; color: var(--text-secondary); line-height: 1.5; flex-shrink: 0; }
+  #galleryNote { padding: 2px 16px 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; flex-shrink: 0; min-height: 4px; }
+  #galleryGrid {
+    flex: 1; overflow-y: auto; padding: 12px 16px 28px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start;
+  }
+  .gal-card { position: relative; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 12px; overflow: hidden; cursor: pointer; }
+  .gal-card:active { opacity: 0.8; }
+  .gal-thumb {
+    width: 100%; aspect-ratio: 1 / 1;
+    background-color: var(--icon-bg); background-size: cover; background-position: center;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 30px; color: var(--text-muted);
+  }
+  .gal-info { padding: 8px 10px 10px; }
+  .gal-name { font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gal-meta { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+  .gal-del { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
+  .gal-empty { grid-column: 1 / -1; text-align: center; padding: 40px 16px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
   #toast {
     position: fixed;
     top: 14px;
@@ -891,9 +927,10 @@
   </div>
   <div id="centerUploadHint">Supports STL, OBJ, PLY, GLB</div>
   <div id="centerUploadMsg"></div>
+  <button type="button" id="galleryWelcomeBtn">📚 My models</button>
   <button type="button" id="welcomePicsBtn">🖼 Upload-screen pictures</button>
   <button type="button" id="updateAppBtn">⟳ Check for app update</button>
-  <div id="appVersionLabel">Version v55</div>
+  <div id="appVersionLabel">Version v56</div>
 </div>
 
 <div id="topbar">
@@ -923,6 +960,7 @@
     <button class="btn-icon" id="bgBtn" title="Background pictures">🖼</button>
     <button class="btn-icon" id="rulerBtn" title="Ruler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 8v3M10 8v4.5M14 8v3M18 8v4.5"/></svg></button>
     <button class="btn-icon" id="annotBtn" title="Numbered points">📌</button>
+    <button class="btn-icon" id="galleryBtn" title="My models">📚</button>
     <button class="btn-icon" id="invertRotateBtn" title="Flip rotation direction">⇄</button>
     <button class="btn-icon" id="themeToggleBtn" title="Toggle dark mode">🌙</button>
     <button class="btn-icon" id="fullscreenBtn" title="Full view">⛶</button>
@@ -978,6 +1016,8 @@
 <div class="panel" id="propsPanel">
   <div class="panel-title">Properties <button class="panel-close" data-close="propsPanel">✕</button></div>
   <table id="propsTable"></table>
+  <button type="button" class="btn" id="gallerySaveCurrentBtn" style="margin-top:12px;">📚 Save a copy in My models</button>
+  <div id="gallerySaveNote" style="font-size:12px; color:var(--text-secondary); margin-top:6px; line-height:1.5;"></div>
 </div>
 
 <!-- Description panel -->
@@ -1161,6 +1201,24 @@
   <div id="annotNote"></div>
 </div>
 
+<!-- My models: a gallery of models saved inside the app, one tap to open -->
+<div id="galleryOverlay">
+  <div id="galleryHeader">
+    <span id="galleryTitle">My models</span>
+    <button type="button" id="galleryClose" title="Close">✕</button>
+  </div>
+  <div id="galleryTools">
+    <div class="upload-btn-wrap" id="galleryAddWrap">
+      <button type="button" class="btn">＋ Add models</button>
+      <input type="file" class="upload-input-overlay" id="galleryFileInput" accept=".stl,.obj,.ply,.glb,.gltf" multiple>
+    </div>
+    <input type="search" id="galleryFilter" placeholder="Search by name">
+  </div>
+  <div id="galleryStorage"></div>
+  <div id="galleryNote"></div>
+  <div id="galleryGrid"></div>
+</div>
+
 <div id="toast"></div>
 
 <div id="loading">
@@ -1235,7 +1293,7 @@ import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const container = document.getElementById('canvas-container');
-const APP_VERSION = 'v55';
+const APP_VERSION = 'v56';
 // True while background pictures are showing; the 3D scene then becomes see-through.
 let bgSlideshowActive = false;
 // Rendering bookkeeping, declared up here because early setup code touches it.
@@ -1980,6 +2038,7 @@ function addMeshToScene(mesh) {
   if (typeof rulerOnModelChanged === 'function') rulerOnModelChanged();
   if (typeof annotOnModelChanged === 'function') annotOnModelChanged();
   if (typeof navOnModelLoaded === 'function') navOnModelLoaded();
+  if (typeof galleryOnModelLoaded === 'function') galleryOnModelLoaded();
   document.getElementById('topbar').classList.add('model-loaded');
   document.getElementById('floatingUploadWrap').classList.add('visible');
   updateProperties(mesh, currentFileName, currentFileSize);
@@ -2589,7 +2648,8 @@ const BUTTON_LABELS = {
   subtitleBtn: 'Play Description as Subtitles',
   bgBtn: 'Background Pictures',
   rulerBtn: 'Ruler',
-  annotBtn: 'Numbered Points'
+  annotBtn: 'Numbered Points',
+  galleryBtn: 'My Models'
 };
 
 function getCurrentToolbarOrder() {
@@ -3043,6 +3103,7 @@ function loadFile(file) {
   const reader = new FileReader();
   currentFileName = file.name;
   currentFileSize = file.size;
+  lastLoadedFile = file;     // kept so it can be saved to My models
   if (file.size > 40 * 1024 * 1024 && currentModel) {
     // Reading a big file while the previous model is still in memory is the
     // most likely moment for a low-memory phone to restart the page. Release
@@ -4504,6 +4565,7 @@ document.getElementById('shadowToggle').addEventListener('change', (e) => setSha
 //     subtitles  ->  normal model view  ->  home (upload screen)  ->  leaves the app
 // Anything open on top (a panel, a description card ...) is closed first.
 let navIgnorePops = 0;
+let navAfterPop = null;      // something to run once a quiet history step has finished
 try { history.replaceState({ ldj: 'home' }, ''); } catch (e) { /* ignore */ }
 function navState() { return history.state && history.state.ldj; }
 function navPush(name) { try { history.pushState({ ldj: name }, ''); } catch (e) { /* ignore */ } }
@@ -4567,9 +4629,14 @@ function goHome() {
 }
 
 function navOnPopState() {
-  if (navIgnorePops > 0) { navIgnorePops--; return; }
+  if (navIgnorePops > 0) {
+    navIgnorePops--;
+    if (navAfterPop) { const f = navAfterPop; navAfterPop = null; f(); }
+    return;
+  }
   // Back was pressed: peel off the top-most layer.
   if (subtitleBar.classList.contains('active')) { closeSubtitles(); return; }
+  if (galleryIsOpen()) { galleryCloseUI(); return; }          // its history step is already gone
   if (closeTopOverlay()) { navPush('model'); return; }   // stay in the viewer
   if (currentModel) goHome();
   // Already at home: nothing is left to close, so the next Back leaves the app.
@@ -4582,6 +4649,328 @@ function navOnFullscreenChange() {
 }
 document.addEventListener('fullscreenchange', navOnFullscreenChange);
 document.addEventListener('webkitfullscreenchange', navOnFullscreenChange);
+
+// ---------- MY MODELS (GALLERY) ----------
+// A web app cannot browse the phone's folders, and Android Chrome cannot
+// remember where a picked file lives. So the gallery keeps its own copy of
+// each model inside the app's storage: one tap opens it, even offline. The
+// phone's original file is untouched. Descriptions, numbered points, pictures
+// and saved sizes all follow the model by file name, exactly as before.
+const GALLERY_DB_NAME = 'ldjGalleryDB';
+const GALLERY_META = 'meta';      // name, size, dates, thumbnail  (small)
+const GALLERY_FILES = 'files';    // the model itself              (large)
+const GALLERY_EXT_RE = /\.(stl|obj|ply|glb|gltf)$/i;
+const galleryOverlay = document.getElementById('galleryOverlay');
+let galleryRows = [];
+const galleryThumbUrls = new Map();
+let galleryThumbPending = null;
+let lastLoadedFile = null;
+
+const galleryDBReady = new Promise((resolve) => {
+  try {
+    const req = indexedDB.open(GALLERY_DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(GALLERY_META)) db.createObjectStore(GALLERY_META, { keyPath: 'id', autoIncrement: true });
+      if (!db.objectStoreNames.contains(GALLERY_FILES)) db.createObjectStore(GALLERY_FILES, { keyPath: 'id' });
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = () => resolve(null);
+  } catch (e) { resolve(null); }
+});
+function galleryDbGetMeta() {
+  return galleryDBReady.then((db) => !db ? [] : new Promise((res) => {
+    const r = db.transaction(GALLERY_META, 'readonly').objectStore(GALLERY_META).getAll();
+    r.onsuccess = () => res(r.result || []);
+    r.onerror = () => res([]);
+  }));
+}
+// The model and its details are written in ONE transaction: both or neither.
+function galleryDbAdd(file) {
+  return galleryDBReady.then((db) => !db ? Promise.reject(new Error('no storage')) : new Promise((res, rej) => {
+    const tx = db.transaction([GALLERY_META, GALLERY_FILES], 'readwrite');
+    const metaReq = tx.objectStore(GALLERY_META).add({ name: file.name, size: file.size, addedAt: Date.now(), lastOpened: 0, thumb: null });
+    metaReq.onsuccess = () => { tx.objectStore(GALLERY_FILES).put({ id: metaReq.result, blob: file }); };
+    tx.oncomplete = () => res(metaReq.result);
+    tx.onerror = () => rej(tx.error || new Error('write failed'));
+    tx.onabort = () => rej(tx.error || new Error('write aborted'));
+  }));
+}
+function galleryDbGetBlob(id) {
+  return galleryDBReady.then((db) => !db ? null : new Promise((res) => {
+    const r = db.transaction(GALLERY_FILES, 'readonly').objectStore(GALLERY_FILES).get(id);
+    r.onsuccess = () => res(r.result ? r.result.blob : null);
+    r.onerror = () => res(null);
+  }));
+}
+// Updating a model's details never touches the (large) model file itself.
+function galleryDbPutMeta(rec) {
+  return galleryDBReady.then((db) => !db ? false : new Promise((res) => {
+    const tx = db.transaction(GALLERY_META, 'readwrite');
+    tx.objectStore(GALLERY_META).put(rec);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => res(false);
+  }));
+}
+function galleryDbDelete(id) {
+  return galleryDBReady.then((db) => !db ? false : new Promise((res) => {
+    const tx = db.transaction([GALLERY_META, GALLERY_FILES], 'readwrite');
+    tx.objectStore(GALLERY_META).delete(id);
+    tx.objectStore(GALLERY_FILES).delete(id);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => res(false);
+  }));
+}
+function galleryLoadRows() {
+  return galleryDbGetMeta().then((rows) => {
+    galleryRows = rows;
+    const live = new Set(rows.map((r) => r.id));
+    Array.from(galleryThumbUrls.keys()).forEach((id) => {
+      if (!live.has(id)) { URL.revokeObjectURL(galleryThumbUrls.get(id)); galleryThumbUrls.delete(id); }
+    });
+  });
+}
+
+// Most recently opened first, then most recently added; filtered by the search box.
+function gallerySortRows(rows, filter) {
+  const f = (filter || '').trim().toLowerCase();
+  return rows
+    .filter((r) => !f || r.name.toLowerCase().indexOf(f) !== -1)
+    .slice()
+    .sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0) || (b.addedAt || 0) - (a.addedAt || 0));
+}
+function galleryAddSummary(c) {
+  const parts = [];
+  parts.push(c.added ? 'Added ' + c.added + ' model' + (c.added === 1 ? '' : 's') + '.' : 'Nothing was added.');
+  if (c.dup) parts.push(c.dup + ' already in My models.');
+  if (c.noSpace) parts.push(c.noSpace + ' not saved: the phone has no room left for ' + (c.noSpace === 1 ? 'it' : 'them') + '. Delete something and try again.');
+  if (c.failed) parts.push(c.failed + ' could not be saved.');
+  if (c.badType) parts.push(c.badType + ' skipped (only STL, OBJ, PLY, GLB and GLTF are supported).');
+  return parts.join(' ');
+}
+async function galleryFreeSpace() {
+  try {
+    const e = await navigator.storage.estimate();
+    if (e && e.quota) return e.quota - (e.usage || 0);
+  } catch (err) { /* unknown */ }
+  return Infinity;
+}
+
+async function galleryAddFiles(fileList, noteEl) {
+  const note = noteEl || document.getElementById('galleryNote');
+  const all = Array.from(fileList);
+  const files = all.filter((f) => GALLERY_EXT_RE.test(f.name));
+  const counts = { added: 0, dup: 0, noSpace: 0, failed: 0, badType: all.length - files.length };
+  if (!files.length) { note.textContent = galleryAddSummary(counts); return counts; }
+  // Ask the browser not to clear these models if the phone runs short of space.
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    note.textContent = 'Saving ' + (i + 1) + ' of ' + files.length + ': ' + f.name + '…';
+    if (galleryRows.some((r) => r.name === f.name && r.size === f.size)) { counts.dup++; continue; }
+    const free = await galleryFreeSpace();
+    if (f.size + 20 * 1024 * 1024 > free) { counts.noSpace++; continue; }
+    try {
+      await galleryDbAdd(f);
+      counts.added++;
+      await galleryLoadRows();
+    } catch (e) {
+      if (e && e.name === 'QuotaExceededError') counts.noSpace++; else counts.failed++;
+    }
+  }
+  await galleryLoadRows();
+  galleryRender();
+  note.textContent = galleryAddSummary(counts);
+  return counts;
+}
+
+// ----- the screen -----
+function galleryIsOpen() { return galleryOverlay.classList.contains('open'); }
+function galleryThumbUrl(rec) {
+  if (!rec.thumb) return null;
+  let u = galleryThumbUrls.get(rec.id);
+  if (!u) { u = URL.createObjectURL(rec.thumb); galleryThumbUrls.set(rec.id, u); }
+  return u;
+}
+async function galleryUpdateStorage() {
+  const el = document.getElementById('galleryStorage');
+  const total = galleryRows.reduce((s, r) => s + (r.size || 0), 0);
+  let text = galleryRows.length + ' model' + (galleryRows.length === 1 ? '' : 's') + ' saved here · ' + formatFileSize(total);
+  const free = await galleryFreeSpace();
+  if (isFinite(free)) text += ' · about ' + formatFileSize(Math.max(0, free)) + ' still free for the app';
+  el.textContent = text;
+}
+function galleryRender() {
+  const grid = document.getElementById('galleryGrid');
+  const rows = gallerySortRows(galleryRows, document.getElementById('galleryFilter').value);
+  grid.innerHTML = '';
+  if (!rows.length) {
+    const d = document.createElement('div');
+    d.className = 'gal-empty';
+    d.textContent = galleryRows.length
+      ? 'No model matches that search.'
+      : 'No models here yet.\nTap ＋ Add models and choose the files from your phone. After that, one tap opens any of them.';
+    d.style.whiteSpace = 'pre-line';
+    grid.appendChild(d);
+  }
+  rows.forEach((rec) => {
+    const card = document.createElement('div');
+    card.className = 'gal-card';
+    const thumb = document.createElement('div');
+    thumb.className = 'gal-thumb';
+    const url = galleryThumbUrl(rec);
+    if (url) thumb.style.backgroundImage = 'url("' + url + '")';
+    else thumb.textContent = '🦴';
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'gal-del';
+    del.textContent = '🗑';
+    del.title = 'Remove from My models';
+    del.addEventListener('click', (e) => { e.stopPropagation(); galleryDelete(rec); });
+    const info = document.createElement('div');
+    info.className = 'gal-info';
+    const name = document.createElement('div');
+    name.className = 'gal-name';
+    name.textContent = rec.name;
+    const meta = document.createElement('div');
+    meta.className = 'gal-meta';
+    meta.textContent = formatFileSize(rec.size) + ' · ' + rec.name.split('.').pop().toUpperCase();
+    info.appendChild(name);
+    info.appendChild(meta);
+    card.appendChild(thumb);
+    card.appendChild(del);
+    card.appendChild(info);
+    card.addEventListener('click', () => galleryOpenModel(rec.id));
+    grid.appendChild(card);
+  });
+  galleryUpdateStorage();
+}
+function navOnGalleryOpened() {
+  if (navState() === 'home' || navState() === 'model') navPush('gallery');
+}
+function navLeaveGalleryState() {
+  if (navState() !== 'gallery') return;
+  navIgnorePops++;
+  setTimeout(() => { navIgnorePops = 0; }, 800);
+  try { history.back(); } catch (e) { navIgnorePops = 0; }
+}
+function galleryOpenUI() {
+  if (galleryIsOpen()) return;
+  closeAllPanels();
+  navOnGalleryOpened();
+  galleryOverlay.classList.add('open');
+  renderingPaused = true;                    // the 3D view is hidden behind the gallery
+  document.getElementById('galleryNote').textContent = '';
+  galleryRender();
+  galleryLoadRows().then(galleryRender);
+}
+function galleryCloseUI() {
+  galleryOverlay.classList.remove('open');
+  renderingPaused = false;
+  markActive();
+}
+function galleryCloseByButton() {
+  if (!galleryIsOpen()) return;
+  galleryCloseUI();
+  navLeaveGalleryState();
+}
+// Close the gallery, and only once its history step is gone, run `fn` (open a
+// model). Waiting avoids a race where the model finishes loading before the
+// browser has finished stepping back.
+function galleryLeaveThen(fn) {
+  galleryCloseUI();
+  if (navState() !== 'gallery') { fn(); return; }
+  navAfterPop = fn;
+  navIgnorePops++;
+  setTimeout(() => { if (navAfterPop === fn) { navAfterPop = null; navIgnorePops = 0; fn(); } }, 700);
+  try { history.back(); } catch (e) { navAfterPop = null; navIgnorePops = 0; fn(); }
+}
+
+async function galleryOpenModel(id) {
+  const rec = galleryRows.find((r) => r.id === id);
+  if (!rec) return;
+  const blob = await galleryDbGetBlob(id);
+  if (!blob) {
+    document.getElementById('galleryNote').textContent = 'That model could not be read from storage. Remove it and add it again.';
+    return;
+  }
+  const file = new File([blob], rec.name, { type: blob.type || '' });   // wraps the stored data, no copy
+  galleryLeaveThen(() => loadFile(file));
+}
+function galleryDelete(rec) {
+  if (!window.confirm('Remove "' + rec.name + '" from My models?\nThe original file on your phone is not touched.')) return;
+  galleryDbDelete(rec.id).then(() => galleryLoadRows()).then(galleryRender);
+}
+
+// ----- thumbnails: taken from the 3D view the first time a saved model is opened -----
+function galleryOnModelLoaded() {
+  const rec = galleryRows.find((r) => r.name === currentFileName && r.size === currentFileSize);
+  const btn = document.getElementById('gallerySaveCurrentBtn');
+  const note = document.getElementById('gallerySaveNote');
+  if (!rec) {
+    btn.disabled = false;
+    btn.textContent = '📚 Save a copy in My models';
+    note.textContent = '';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '📚 Already in My models ✓';
+  note.textContent = '';
+  rec.lastOpened = Date.now();
+  galleryDbPutMeta(rec);
+  if (!rec.thumb) galleryThumbPending = { id: rec.id, name: currentFileName, since: performance.now() };
+}
+// Called right after a frame is drawn, because the picture must be copied
+// from the 3D view before the browser clears it.
+function galleryMaybeCaptureThumb(now) {
+  const p = galleryThumbPending;
+  if (!p) return;
+  if (!currentModel || currentFileName !== p.name) { galleryThumbPending = null; return; }
+  if (now - p.since < 500) return;           // let the first picture settle
+  galleryThumbPending = null;
+  try {
+    const src = renderer.domElement;
+    const s = Math.min(src.width, src.height);
+    const c = document.createElement('canvas');
+    c.width = 240; c.height = 240;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = currentTheme === 'dark' ? '#1c1b19' : '#f2efe9';
+    ctx.fillRect(0, 0, 240, 240);
+    ctx.drawImage(src, (src.width - s) / 2, (src.height - s) / 2, s, s, 0, 0, 240, 240);
+    c.toBlob((blob) => {
+      const rec = galleryRows.find((r) => r.id === p.id);
+      if (!blob || !rec) return;
+      rec.thumb = blob;
+      const old = galleryThumbUrls.get(rec.id);
+      if (old) { URL.revokeObjectURL(old); galleryThumbUrls.delete(rec.id); }
+      galleryDbPutMeta(rec).then(() => { if (galleryIsOpen()) galleryRender(); });
+    }, 'image/jpeg', 0.8);
+  } catch (e) { /* a missing thumbnail is not a problem */ }
+}
+
+// ----- buttons -----
+const galleryFileInput = document.getElementById('galleryFileInput');
+galleryFileInput.addEventListener('click', () => { galleryFileInput.value = ''; });
+galleryFileInput.addEventListener('change', (e) => { galleryAddFiles(e.target.files); });
+wirePressAnimation(galleryFileInput);
+document.getElementById('galleryFilter').addEventListener('input', galleryRender);
+document.getElementById('galleryClose').addEventListener('click', galleryCloseByButton);
+document.getElementById('galleryWelcomeBtn').addEventListener('click', galleryOpenUI);
+document.getElementById('galleryBtn').addEventListener('click', galleryOpenUI);
+document.getElementById('gallerySaveCurrentBtn').addEventListener('click', async () => {
+  const note = document.getElementById('gallerySaveNote');
+  if (!lastLoadedFile) { note.textContent = 'Open a model first.'; return; }
+  const counts = await galleryAddFiles([lastLoadedFile], note);
+  if (counts.added || counts.dup) {
+    const btn = document.getElementById('gallerySaveCurrentBtn');
+    btn.disabled = true;
+    btn.textContent = '📚 Already in My models ✓';
+    if (counts.added) galleryOnModelLoaded();
+  }
+});
+
+// Load what is saved so the gallery opens instantly.
+galleryLoadRows().then(galleryRender);
 
 // ---------- SAFE APP UPDATE ----------
 // Clears the app's cached copy and the service worker, then reloads, so the
@@ -4673,6 +5062,7 @@ function animate(now) {
     updateMeasureMarkerScale();
   }
   renderer.render(scene, camera);
+  if (galleryThumbPending) galleryMaybeCaptureThumb(now);   // must happen right after drawing
 }
 animate();
 
