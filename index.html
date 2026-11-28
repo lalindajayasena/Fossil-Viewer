@@ -611,6 +611,11 @@
   .gal-empty { grid-column: 1 / -1; text-align: center; padding: 40px 16px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
   #backupCounts { font-size: 13px; line-height: 1.7; color: var(--text-primary); white-space: pre-line; margin-top: 6px; }
   #backupProtect { font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; margin-top: 8px; }
+  .names-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--divider); }
+  .names-main { flex: 1; min-width: 0; }
+  .names-name { font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .names-what { font-size: 11.5px; color: var(--text-secondary); margin-top: 1px; }
+  .names-btn { flex-shrink: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--icon-border); background: var(--icon-bg); color: var(--icon-text); font-size: 12px; font-weight: 600; font-family: inherit; }
   #backupNote { font-size: 12px; color: var(--text-secondary); margin-top: 10px; line-height: 1.5; white-space: pre-line; }
   #toast {
     position: fixed;
@@ -934,7 +939,7 @@
   <button type="button" id="backupWelcomeBtn">💾 Backup &amp; restore</button>
   <button type="button" id="welcomePicsBtn">🖼 Upload-screen pictures</button>
   <button type="button" id="updateAppBtn">⟳ Check for app update</button>
-  <div id="appVersionLabel">Version v57</div>
+  <div id="appVersionLabel">Version v58</div>
 </div>
 
 <div id="topbar">
@@ -1231,6 +1236,10 @@
   <div id="backupProtect"></div>
   <button type="button" class="btn" id="backupProtectBtn" style="margin-top:8px;">🛡 Protect my data</button>
 
+  <div class="ruler-section-title">Saved under these file names</div>
+  <div class="ruler-help">Notes, numbered points and pictures belong to a model's file name. If a file was renamed, or opened under another name, choose the old name here to use its notes for the model on screen.</div>
+  <div id="backupNames"></div>
+
   <div class="ruler-section-title">Back up</div>
   <label style="display:flex; align-items:flex-start; gap:8px; font-size:13px; color:var(--icon-text); margin-top:8px; line-height:1.4;">
     <input type="checkbox" id="backupIncludePics" checked style="margin-top:3px;"> Include background pictures (makes the file bigger)
@@ -1323,7 +1332,7 @@ import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const container = document.getElementById('canvas-container');
-const APP_VERSION = 'v57';
+const APP_VERSION = 'v58';
 let ldjPersisted = null;   // has the browser promised not to clear this app's data? (true / false / null = unknown)
 // True while background pictures are showing; the 3D scene then becomes see-through.
 let bgSlideshowActive = false;
@@ -5089,6 +5098,92 @@ async function ldjRefreshBackupPanel() {
   document.getElementById('backupLast').textContent = last
     ? 'Last backup: ' + new Date(last).toLocaleString() + '. Keep the file somewhere outside the browser (Google Drive, e-mail, WhatsApp to yourself).'
     : 'No backup has been made yet.';
+  await ldjRenderNames();
+}
+// Lists everything that is stored, grouped by file name, so a "lost" note can be
+// told apart from one that is stored under a different name.
+async function ldjRenderNames() {
+  const box = document.getElementById('backupNames');
+  const idx = new Map();
+  const entry = (n) => { if (!idx.has(n)) idx.set(n, { desc: false, points: 0, pics: 0 }); return idx.get(n); };
+  (await getAllDescriptions()).forEach((d) => { if (d.text && d.text.trim()) entry(d.fileName).desc = true; });
+  const an = annotLoadAll();
+  Object.keys(an).forEach((n) => { if (Array.isArray(an[n]) && an[n].length) entry(n).points = an[n].length; });
+  bgRows.forEach((r) => { if (r.scope.indexOf('model:') === 0) entry(r.scope.slice(6)).pics++; });
+  box.innerHTML = '';
+  if (!idx.size) {
+    const d = document.createElement('div');
+    d.className = 'ruler-help';
+    d.textContent = 'Nothing is saved in this browser right now.';
+    box.appendChild(d);
+    return;
+  }
+  Array.from(idx.keys()).sort().forEach((name) => {
+    const e = idx.get(name);
+    const what = [];
+    if (e.desc) what.push('description');
+    if (e.points) what.push(e.points + ' point' + (e.points === 1 ? '' : 's'));
+    if (e.pics) what.push(e.pics + ' picture' + (e.pics === 1 ? '' : 's'));
+    const row = document.createElement('div');
+    row.className = 'names-row';
+    const main = document.createElement('div');
+    main.className = 'names-main';
+    const n = document.createElement('div');
+    n.className = 'names-name';
+    n.textContent = name + (name === currentFileName ? '  (open now)' : '');
+    const w = document.createElement('div');
+    w.className = 'names-what';
+    w.textContent = what.join(' · ');
+    main.appendChild(n);
+    main.appendChild(w);
+    row.appendChild(main);
+    if (currentModel && name !== currentFileName) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'names-btn';
+      b.textContent = 'Use for open model';
+      b.addEventListener('click', () => ldjAdoptFrom(name));
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+  });
+}
+// Copies the notes, points, pictures and real size saved under another file
+// name onto the model on screen. Whatever the open model already has is kept.
+async function ldjAdoptFrom(name) {
+  const note = document.getElementById('backupNote');
+  if (!currentModel || !currentFileName || name === currentFileName) { note.textContent = 'Open a model first, then choose the old name.'; return; }
+  if (!window.confirm('Use everything saved under "' + name + '" for "' + currentFileName + '"?\nAnything already saved for "' + currentFileName + '" is kept.')) return;
+  const moved = { desc: 0, points: 0, pics: 0, size: 0 };
+  const descs = await getAllDescriptions();
+  const src = descs.find((d) => d.fileName === name);
+  const dst = descs.find((d) => d.fileName === currentFileName);
+  if (src && src.text && !(dst && dst.text && dst.text.trim())) { if (await saveDescription(currentFileName, src.text)) moved.desc = 1; }
+  const an = annotLoadAll();
+  if (Array.isArray(an[name]) && an[name].length && !(Array.isArray(an[currentFileName]) && an[currentFileName].length)) {
+    an[currentFileName] = annotSanitize(an[name]);
+    annotSaveAll(an);
+    moved.points = an[currentFileName].length;
+  }
+  const sizes = ldjLoadModelSizes();
+  if (sizes[name] > 0 && !(sizes[currentFileName] > 0)) {
+    sizes[currentFileName] = sizes[name];
+    try { localStorage.setItem(MODEL_SIZES_KEY, JSON.stringify(sizes)); moved.size = 1; } catch (e) { /* ignore */ }
+  }
+  await bgLoadRows();
+  const have = bgRows.filter((r) => r.scope === 'model:' + currentFileName);
+  for (const r of bgRows.filter((x) => x.scope === 'model:' + name)) {
+    if (have.length + moved.pics >= BG_MAX_IMAGES) break;
+    if (have.some((x) => x.name === r.name && x.blob.size === r.blob.size)) continue;
+    if (await bgDbWrite((store) => store.add({ blob: r.blob, name: r.name, scope: 'model:' + currentFileName, addedAt: Date.now() }))) moved.pics++;
+  }
+  const parts = [];
+  if (moved.desc) parts.push('the description');
+  if (moved.points) parts.push(moved.points + ' numbered point' + (moved.points === 1 ? '' : 's'));
+  if (moved.pics) parts.push(moved.pics + ' picture' + (moved.pics === 1 ? '' : 's'));
+  if (moved.size) parts.push('the real size');
+  note.textContent = parts.length ? 'Copied from "' + name + '": ' + parts.join(', ') + '.' : 'Nothing new to copy: the open model already has its own.';
+  ldjAfterRestore();
 }
 function openBackupPanel() {
   closeAllPanels();
