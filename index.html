@@ -605,7 +605,8 @@
     font-size: 30px; color: var(--text-muted);
   }
   .gal-info { padding: 8px 10px 10px; }
-  .gal-name { font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The whole name stays readable: up to two lines instead of one cut-off line. */
+  .gal-name { font-size: 13px; font-weight: 600; color: var(--text-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
   .gal-meta { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
   .gal-del { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
   .gal-empty { grid-column: 1 / -1; text-align: center; padding: 40px 16px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
@@ -617,6 +618,20 @@
   .names-what { font-size: 11.5px; color: var(--text-secondary); margin-top: 1px; }
   .names-btn { flex-shrink: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--icon-border); background: var(--icon-bg); color: var(--icon-text); font-size: 12px; font-weight: 600; font-family: inherit; }
   #backupNote { font-size: 12px; color: var(--text-secondary); margin-top: 10px; line-height: 1.5; white-space: pre-line; }
+  #galleryHeaderLeft { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  #galleryTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #galleryBackBtn { display: none; align-items: center; justify-content: center; background: var(--close-btn-bg); border: none; width: 34px; height: 34px; padding: 0 0 3px; border-radius: 50%; font-size: 22px; line-height: 1; color: var(--icon-text); flex-shrink: 0; }
+  #galleryFolderBar { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 16px 0; flex-shrink: 0; }
+  #galleryFolderBar button { background: var(--icon-bg); color: var(--icon-text); border: 1px solid var(--icon-border); border-radius: 9px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; font-family: inherit; }
+  .gal-folder .gal-mosaic { width: 100%; aspect-ratio: 1 / 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; background: var(--icon-border); }
+  .gal-mosaic div { background-size: cover; background-position: center; background-color: var(--icon-bg); }
+  .gal-move { position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
+  #galleryMoveSheet { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 53; display: none; align-items: flex-end; background: rgba(0,0,0,0.45); }
+  #galleryMoveSheet.open { display: flex; }
+  #galleryMoveCard { width: 100%; max-height: 70vh; overflow-y: auto; box-sizing: border-box; background: var(--panel-bg); border-radius: 16px 16px 0 0; padding: 16px; }
+  #galleryMoveTitle { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; overflow-wrap: anywhere; }
+  #galleryMoveList button, #galleryMoveCancel { display: block; width: 100%; text-align: left; padding: 12px 10px; margin-top: 6px; border: 1px solid var(--icon-border); border-radius: 10px; background: var(--icon-bg); color: var(--icon-text); font-size: 14px; font-family: inherit; }
+  #galleryMoveCancel { text-align: center; font-weight: 600; margin-top: 12px; }
   #toast {
     position: fixed;
     top: 14px;
@@ -939,7 +954,7 @@
   <button type="button" id="backupWelcomeBtn">💾 Backup &amp; restore</button>
   <button type="button" id="welcomePicsBtn">🖼 Upload-screen pictures</button>
   <button type="button" id="updateAppBtn">⟳ Check for app update</button>
-  <div id="appVersionLabel">Version v58</div>
+  <div id="appVersionLabel">Version v59</div>
 </div>
 
 <div id="topbar">
@@ -1211,7 +1226,10 @@
 <!-- My models: a gallery of models saved inside the app, one tap to open -->
 <div id="galleryOverlay">
   <div id="galleryHeader">
-    <span id="galleryTitle">My models</span>
+    <div id="galleryHeaderLeft">
+      <button type="button" id="galleryBackBtn" title="Back to all models">‹</button>
+      <span id="galleryTitle">My models</span>
+    </div>
     <button type="button" id="galleryClose" title="Close">✕</button>
   </div>
   <div id="galleryTools">
@@ -1220,6 +1238,11 @@
       <input type="file" class="upload-input-overlay" id="galleryFileInput" accept=".stl,.obj,.ply,.glb,.gltf" multiple>
     </div>
     <input type="search" id="galleryFilter" placeholder="Search by name">
+  </div>
+  <div id="galleryFolderBar">
+    <button type="button" id="galleryNewFolderBtn">📁 New folder</button>
+    <button type="button" id="galleryRenameFolderBtn">✎ Rename folder</button>
+    <button type="button" id="galleryDeleteFolderBtn">🗑 Delete folder</button>
   </div>
   <div id="galleryStorage"></div>
   <div id="galleryNote"></div>
@@ -1256,6 +1279,15 @@
     <input type="file" class="upload-input-overlay" id="backupRestoreInput" accept=".json,application/json">
   </div>
   <div id="backupNote"></div>
+</div>
+
+<!-- Choose a folder for a model -->
+<div id="galleryMoveSheet">
+  <div id="galleryMoveCard">
+    <div id="galleryMoveTitle">Move to a folder</div>
+    <div id="galleryMoveList"></div>
+    <button type="button" id="galleryMoveCancel">Cancel</button>
+  </div>
 </div>
 
 <div id="toast"></div>
@@ -1332,7 +1364,7 @@ import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const container = document.getElementById('canvas-container');
-const APP_VERSION = 'v58';
+const APP_VERSION = 'v59';
 let ldjPersisted = null;   // has the browser promised not to clear this app's data? (true / false / null = unknown)
 // True while background pictures are showing; the 3D scene then becomes see-through.
 let bgSlideshowActive = false;
@@ -4602,7 +4634,11 @@ function navOnPopState() {
   }
   // Back was pressed: peel off the top-most layer.
   if (subtitleBar.classList.contains('active')) { closeSubtitles(); return; }
-  if (galleryIsOpen()) { galleryCloseUI(); return; }          // its history step is already gone
+  if (galleryIsOpen()) {
+    if (galleryFolder !== null) { galleryFolder = null; galleryRender(); navPush('gallery'); return; }   // up one level
+    galleryCloseUI();                                      // its history step is already gone
+    return;
+  }
   if (closeTopOverlay()) { navPush('model'); return; }   // stay in the viewer
   if (currentModel) goHome();
   // Already at home: nothing is left to close, so the next Back leaves the app.
@@ -4631,6 +4667,7 @@ let galleryRows = [];
 const galleryThumbUrls = new Map();
 let galleryThumbPending = null;
 let lastLoadedFile = null;
+let galleryFolder = null;     // the folder being looked at, or null for the top level
 
 const galleryDBReady = new Promise((resolve) => {
   try {
@@ -4739,6 +4776,11 @@ async function galleryAddFiles(fileList, noteEl) {
     try {
       await galleryDbAdd(f);
       counts.added++;
+      if (galleryFolder) {            // adding while a folder is open puts the model in that folder
+        const s = galleryCollLoad();
+        galleryCollAssign(s, galleryRecKey({ name: f.name, size: f.size }), galleryFolder);
+        galleryCollSave(s);
+      }
       await galleryLoadRows();
     } catch (e) {
       if (e && e.name === 'QuotaExceededError') counts.noSpace++; else counts.failed++;
@@ -4768,51 +4810,207 @@ async function galleryUpdateStorage() {
   text += '\nSaved models use phone storage. If the phone gets very full, the browser can erase everything this app has saved, so keep a backup (💾).';
   el.textContent = text;
 }
+// ----- folders (collections) -----
+// Kept on their own, not inside the model records, so they are easy to back up
+// and survive removing and re-adding a model.
+const GALLERY_COLL_KEY = 'ldjGalleryCollections';
+function galleryRecKey(rec) { return rec.name + '|' + rec.size; }
+function galleryCollLoad() {
+  try {
+    const o = JSON.parse(localStorage.getItem(GALLERY_COLL_KEY) || '{}') || {};
+    return {
+      collections: Array.isArray(o.collections) ? o.collections.filter((s) => typeof s === 'string' && s) : [],
+      assign: (o.assign && typeof o.assign === 'object') ? o.assign : {}
+    };
+  } catch (e) { return { collections: [], assign: {} }; }
+}
+function galleryCollSave(state) {
+  try { localStorage.setItem(GALLERY_COLL_KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
+}
+function galleryCollNormalize(name) { return String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40); }
+function galleryCollFind(state, name) {
+  const l = String(name).toLowerCase();
+  return state.collections.find((c) => c.toLowerCase() === l) || null;
+}
+function galleryCollAdd(state, name) {
+  const n = galleryCollNormalize(name);
+  if (!n) return { ok: false, reason: 'empty' };
+  const ex = galleryCollFind(state, n);
+  if (ex) return { ok: false, reason: 'exists', name: ex };
+  state.collections.push(n);
+  return { ok: true, name: n };
+}
+function galleryCollRename(state, oldName, newName) {
+  const n = galleryCollNormalize(newName);
+  if (!n) return { ok: false, reason: 'empty' };
+  const ex = galleryCollFind(state, n);
+  if (ex && ex !== oldName) return { ok: false, reason: 'exists', name: ex };
+  state.collections = state.collections.map((c) => (c === oldName ? n : c));
+  Object.keys(state.assign).forEach((k) => { if (state.assign[k] === oldName) state.assign[k] = n; });
+  return { ok: true, name: n };
+}
+// Deleting a folder never deletes models: they simply return to the top level.
+function galleryCollDelete(state, name) {
+  state.collections = state.collections.filter((c) => c !== name);
+  Object.keys(state.assign).forEach((k) => { if (state.assign[k] === name) delete state.assign[k]; });
+}
+function galleryCollAssign(state, key, name) {
+  if (name) state.assign[key] = name; else delete state.assign[key];
+}
+function galleryCollectionOf(rec, state) {
+  const c = state.assign[galleryRecKey(rec)];
+  return (c && state.collections.indexOf(c) !== -1) ? c : '';
+}
+// What to show: at the top, the folders plus the models that are in no folder;
+// inside a folder, just its models; while searching, every match from everywhere.
+function galleryView(rows, state, folder, filter) {
+  const f = (filter || '').trim();
+  const sorted = gallerySortRows(rows, f);
+  if (f) return { folders: [], models: sorted };
+  if (folder !== null) return { folders: [], models: sorted.filter((r) => galleryCollectionOf(r, state) === folder) };
+  const folders = state.collections.slice().sort((a, b) => a.localeCompare(b)).map((name) => {
+    const inside = sorted.filter((r) => galleryCollectionOf(r, state) === name);
+    return { name, count: inside.length, preview: inside.slice(0, 4) };
+  });
+  return { folders, models: sorted.filter((r) => galleryCollectionOf(r, state) === '') };
+}
+
+function galleryModelCard(rec) {
+  const card = document.createElement('div');
+  card.className = 'gal-card';
+  const thumb = document.createElement('div');
+  thumb.className = 'gal-thumb';
+  const url = galleryThumbUrl(rec);
+  if (url) thumb.style.backgroundImage = 'url("' + url + '")';
+  else thumb.textContent = '🦴';
+  const move = document.createElement('button');
+  move.type = 'button';
+  move.className = 'gal-move';
+  move.textContent = '📁';
+  move.title = 'Move to a folder';
+  move.addEventListener('click', (e) => { e.stopPropagation(); galleryOpenMoveSheet(rec); });
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'gal-del';
+  del.textContent = '🗑';
+  del.title = 'Remove from My models';
+  del.addEventListener('click', (e) => { e.stopPropagation(); galleryDelete(rec); });
+  const info = document.createElement('div');
+  info.className = 'gal-info';
+  const name = document.createElement('div');
+  name.className = 'gal-name';
+  name.textContent = rec.name;
+  const meta = document.createElement('div');
+  meta.className = 'gal-meta';
+  meta.textContent = formatFileSize(rec.size) + ' · ' + rec.name.split('.').pop().toUpperCase();
+  info.appendChild(name);
+  info.appendChild(meta);
+  card.appendChild(thumb);
+  card.appendChild(move);
+  card.appendChild(del);
+  card.appendChild(info);
+  card.addEventListener('click', () => galleryOpenModel(rec.id));
+  return card;
+}
+function galleryFolderTile(f) {
+  const card = document.createElement('div');
+  card.className = 'gal-card gal-folder';
+  const mosaic = document.createElement('div');
+  mosaic.className = 'gal-mosaic';
+  for (let i = 0; i < 4; i++) {
+    const cell = document.createElement('div');
+    const u = f.preview[i] ? galleryThumbUrl(f.preview[i]) : null;
+    if (u) cell.style.backgroundImage = 'url("' + u + '")';
+    mosaic.appendChild(cell);
+  }
+  const info = document.createElement('div');
+  info.className = 'gal-info';
+  const name = document.createElement('div');
+  name.className = 'gal-name';
+  name.textContent = '📁 ' + f.name;
+  const meta = document.createElement('div');
+  meta.className = 'gal-meta';
+  meta.textContent = f.count + ' model' + (f.count === 1 ? '' : 's');
+  info.appendChild(name);
+  info.appendChild(meta);
+  card.appendChild(mosaic);
+  card.appendChild(info);
+  card.addEventListener('click', () => {
+    galleryFolder = f.name;
+    document.getElementById('galleryFilter').value = '';
+    galleryRender();
+    document.getElementById('galleryGrid').scrollTop = 0;
+  });
+  return card;
+}
 function galleryRender() {
   const grid = document.getElementById('galleryGrid');
-  const rows = gallerySortRows(galleryRows, document.getElementById('galleryFilter').value);
+  const filter = document.getElementById('galleryFilter').value;
+  const state = galleryCollLoad();
+  // A folder that no longer exists (deleted, or lost in a wipe) can't be shown.
+  if (galleryFolder !== null && state.collections.indexOf(galleryFolder) === -1) galleryFolder = null;
+  const inFolder = galleryFolder !== null;
+  const searching = filter.trim() !== '';
+  const view = galleryView(galleryRows, state, galleryFolder, filter);
+  document.getElementById('galleryTitle').textContent = inFolder ? galleryFolder : 'My models';
+  document.getElementById('galleryBackBtn').style.display = inFolder ? 'inline-flex' : 'none';
+  document.getElementById('galleryFolderBar').style.display = searching ? 'none' : 'flex';
+  document.getElementById('galleryNewFolderBtn').style.display = inFolder ? 'none' : 'inline-block';
+  document.getElementById('galleryRenameFolderBtn').style.display = inFolder ? 'inline-block' : 'none';
+  document.getElementById('galleryDeleteFolderBtn').style.display = inFolder ? 'inline-block' : 'none';
   grid.innerHTML = '';
-  if (!rows.length) {
+  if (!view.folders.length && !view.models.length) {
     const d = document.createElement('div');
     d.className = 'gal-empty';
-    d.textContent = galleryRows.length
-      ? 'No model matches that search.'
-      : 'No models here yet.\nTap ＋ Add models and choose the files from your phone. After that, one tap opens any of them.';
     d.style.whiteSpace = 'pre-line';
+    d.textContent = searching ? 'No model matches that search.'
+      : inFolder ? 'This folder is empty.\nTap 📁 on a model and choose this folder, or tap ＋ Add models here.'
+      : 'No models here yet.\nTap ＋ Add models and choose the files from your phone. After that, one tap opens any of them.';
     grid.appendChild(d);
   }
-  rows.forEach((rec) => {
-    const card = document.createElement('div');
-    card.className = 'gal-card';
-    const thumb = document.createElement('div');
-    thumb.className = 'gal-thumb';
-    const url = galleryThumbUrl(rec);
-    if (url) thumb.style.backgroundImage = 'url("' + url + '")';
-    else thumb.textContent = '🦴';
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.className = 'gal-del';
-    del.textContent = '🗑';
-    del.title = 'Remove from My models';
-    del.addEventListener('click', (e) => { e.stopPropagation(); galleryDelete(rec); });
-    const info = document.createElement('div');
-    info.className = 'gal-info';
-    const name = document.createElement('div');
-    name.className = 'gal-name';
-    name.textContent = rec.name;
-    const meta = document.createElement('div');
-    meta.className = 'gal-meta';
-    meta.textContent = formatFileSize(rec.size) + ' · ' + rec.name.split('.').pop().toUpperCase();
-    info.appendChild(name);
-    info.appendChild(meta);
-    card.appendChild(thumb);
-    card.appendChild(del);
-    card.appendChild(info);
-    card.addEventListener('click', () => galleryOpenModel(rec.id));
-    grid.appendChild(card);
-  });
+  view.folders.forEach((f) => grid.appendChild(galleryFolderTile(f)));
+  view.models.forEach((rec) => grid.appendChild(galleryModelCard(rec)));
   galleryUpdateStorage();
 }
+
+// ----- moving a model into a folder -----
+function galleryCloseMoveSheet() { document.getElementById('galleryMoveSheet').classList.remove('open'); }
+function galleryMoveTo(rec, name) {
+  const s = galleryCollLoad();
+  galleryCollAssign(s, galleryRecKey(rec), name);
+  galleryCollSave(s);
+  galleryRender();
+}
+function galleryOpenMoveSheet(rec) {
+  const state = galleryCollLoad();
+  const current = galleryCollectionOf(rec, state);
+  document.getElementById('galleryMoveTitle').textContent = 'Move "' + rec.name + '" to…';
+  const list = document.getElementById('galleryMoveList');
+  list.innerHTML = '';
+  const add = (label, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', () => { galleryCloseMoveSheet(); fn(); });
+    list.appendChild(b);
+  };
+  state.collections.slice().sort((a, b) => a.localeCompare(b)).forEach((name) => {
+    add((name === current ? '✓ ' : '📁 ') + name, () => galleryMoveTo(rec, name));
+  });
+  if (current) add('No folder (back to the top level)', () => galleryMoveTo(rec, ''));
+  add('＋ New folder…', () => {
+    const n = window.prompt('Name the new folder (for example: Dinosaurs, Trilobites)');
+    if (n === null) return;
+    const s = galleryCollLoad();
+    const r = galleryCollAdd(s, n);
+    if (!r.ok && r.reason === 'empty') return;
+    galleryCollAssign(s, galleryRecKey(rec), r.name);      // an existing folder with that name is simply reused
+    galleryCollSave(s);
+    galleryRender();
+  });
+  document.getElementById('galleryMoveSheet').classList.add('open');
+}
+
 function navOnGalleryOpened() {
   if (navState() === 'home' || navState() === 'model') navPush('gallery');
 }
@@ -4829,10 +5027,13 @@ function galleryOpenUI() {
   galleryOverlay.classList.add('open');
   renderingPaused = true;                    // the 3D view is hidden behind the gallery
   document.getElementById('galleryNote').textContent = '';
+  galleryFolder = null;
+  document.getElementById('galleryFilter').value = '';
   galleryRender();
   galleryLoadRows().then(galleryRender);
 }
 function galleryCloseUI() {
+  galleryCloseMoveSheet();
   galleryOverlay.classList.remove('open');
   renderingPaused = false;
   markActive();
@@ -4867,6 +5068,9 @@ async function galleryOpenModel(id) {
 }
 function galleryDelete(rec) {
   if (!window.confirm('Remove "' + rec.name + '" from My models?\nThe original file on your phone is not touched.')) return;
+  const s = galleryCollLoad();
+  galleryCollAssign(s, galleryRecKey(rec), '');
+  galleryCollSave(s);
   galleryDbDelete(rec.id).then(() => galleryLoadRows()).then(galleryRender);
 }
 
@@ -4886,10 +5090,71 @@ function galleryOnModelLoaded() {
   note.textContent = '';
   rec.lastOpened = Date.now();
   galleryDbPutMeta(rec);
-  if (!rec.thumb) galleryThumbPending = { id: rec.id, name: currentFileName, since: performance.now() };
+  if (!rec.thumb || rec.thumbV !== 2) galleryThumbPending = { id: rec.id, name: currentFileName, since: performance.now() };   // older, cropped previews are redrawn too
 }
-// Called right after a frame is drawn, because the picture must be copied
-// from the 3D view before the browser clears it.
+// The preview is drawn separately, by a SQUARE camera placed far enough back
+// that the WHOLE model fits. (Copying the screen gave half-models: the phone's
+// tall, narrow screen cuts a long model off at the sides.) It is drawn into a
+// small off-screen image, so the model is not uploaded to the graphics chip a
+// second time.
+const GALLERY_THUMB_SIZE = 256;
+let galleryThumbRT = null;
+function galleryRenderThumbBlob(done) {
+  const size = GALLERY_THUMB_SIZE;
+  const box = new THREE.Box3().setFromObject(currentModel);
+  if (box.isEmpty()) { done(null); return; }
+  const center = box.getCenter(new THREE.Vector3());
+  const R = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 1e-6);   // radius of a ball holding the whole model
+  const saved = { pos: camera.position.clone(), quat: camera.quaternion.clone(), up: camera.up.clone(),
+                  fov: camera.fov, aspect: camera.aspect, near: camera.near, far: camera.far };
+  const prevTarget = renderer.getRenderTarget();
+  const prevBg = scene.background;
+  const pixels = new Uint8Array(size * size * 4);
+  if (!galleryThumbRT) {
+    galleryThumbRT = new THREE.WebGLRenderTarget(size, size, { samples: 4 });
+    galleryThumbRT.texture.colorSpace = THREE.SRGBColorSpace;
+  }
+  try {
+    const dir = camera.position.clone().sub(center);       // keep the way you are looking at it
+    if (dir.lengthSq() < 1e-12) dir.set(0.5, 0.35, 1);
+    dir.normalize();
+    camera.fov = 35;
+    camera.aspect = 1;
+    const d = (R / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.12;
+    camera.position.copy(center).addScaledVector(dir, d);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(center);
+    camera.near = Math.max(d / 100, 1e-5);
+    camera.far = Math.max(d * 10, 100);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    scene.background = new THREE.Color(currentTheme === 'dark' ? 0x1c1b19 : 0xf2efe9);
+    renderer.setRenderTarget(galleryThumbRT);
+    renderer.render(scene, camera);
+    renderer.readRenderTargetPixels(galleryThumbRT, 0, 0, size, size, pixels);
+  } finally {
+    // Whatever happens, put the camera, background and render target back exactly as they were.
+    renderer.setRenderTarget(prevTarget);
+    scene.background = prevBg;
+    camera.position.copy(saved.pos);
+    camera.quaternion.copy(saved.quat);
+    camera.up.copy(saved.up);
+    camera.fov = saved.fov; camera.aspect = saved.aspect; camera.near = saved.near; camera.far = saved.far;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+  const tmp = document.createElement('canvas');
+  tmp.width = size; tmp.height = size;
+  tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), size, size), 0, 0);
+  const out = document.createElement('canvas');
+  out.width = size; out.height = size;
+  const octx = out.getContext('2d');
+  octx.translate(0, size);
+  octx.scale(1, -1);                                       // the pixels come back upside down
+  octx.drawImage(tmp, 0, 0);
+  out.toBlob(done, 'image/jpeg', 0.85);
+}
+// Called right after a frame is drawn.
 function galleryMaybeCaptureThumb(now) {
   const p = galleryThumbPending;
   if (!p) return;
@@ -4897,23 +5162,16 @@ function galleryMaybeCaptureThumb(now) {
   if (now - p.since < 500) return;           // let the first picture settle
   galleryThumbPending = null;
   try {
-    const src = renderer.domElement;
-    const s = Math.min(src.width, src.height);
-    const c = document.createElement('canvas');
-    c.width = 240; c.height = 240;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = currentTheme === 'dark' ? '#1c1b19' : '#f2efe9';
-    ctx.fillRect(0, 0, 240, 240);
-    ctx.drawImage(src, (src.width - s) / 2, (src.height - s) / 2, s, s, 0, 0, 240, 240);
-    c.toBlob((blob) => {
+    galleryRenderThumbBlob((blob) => {
       const rec = galleryRows.find((r) => r.id === p.id);
       if (!blob || !rec) return;
       rec.thumb = blob;
+      rec.thumbV = 2;
       const old = galleryThumbUrls.get(rec.id);
       if (old) { URL.revokeObjectURL(old); galleryThumbUrls.delete(rec.id); }
       galleryDbPutMeta(rec).then(() => { if (galleryIsOpen()) galleryRender(); });
-    }, 'image/jpeg', 0.8);
-  } catch (e) { /* a missing thumbnail is not a problem */ }
+    });
+  } catch (e) { /* a missing preview is not a problem */ }
 }
 
 // ----- buttons -----
@@ -4923,6 +5181,42 @@ galleryFileInput.addEventListener('change', (e) => { galleryAddFiles(e.target.fi
 wirePressAnimation(galleryFileInput);
 document.getElementById('galleryFilter').addEventListener('input', galleryRender);
 document.getElementById('galleryClose').addEventListener('click', galleryCloseByButton);
+document.getElementById('galleryBackBtn').addEventListener('click', () => { galleryFolder = null; galleryRender(); });
+document.getElementById('galleryMoveCancel').addEventListener('click', galleryCloseMoveSheet);
+document.getElementById('galleryMoveSheet').addEventListener('click', (e) => { if (e.target.id === 'galleryMoveSheet') galleryCloseMoveSheet(); });
+document.getElementById('galleryNewFolderBtn').addEventListener('click', () => {
+  const note = document.getElementById('galleryNote');
+  const n = window.prompt('Name the new folder (for example: Dinosaurs, Trilobites)');
+  if (n === null) return;
+  const s = galleryCollLoad();
+  const r = galleryCollAdd(s, n);
+  if (!r.ok) { note.textContent = r.reason === 'empty' ? 'A folder needs a name.' : 'There is already a folder called "' + r.name + '".'; return; }
+  galleryCollSave(s);
+  note.textContent = 'Folder "' + r.name + '" created. Tap 📁 on a model to put it in.';
+  galleryRender();
+});
+document.getElementById('galleryRenameFolderBtn').addEventListener('click', () => {
+  if (galleryFolder === null) return;
+  const note = document.getElementById('galleryNote');
+  const n = window.prompt('Rename the folder', galleryFolder);
+  if (n === null) return;
+  const s = galleryCollLoad();
+  const r = galleryCollRename(s, galleryFolder, n);
+  if (!r.ok) { note.textContent = r.reason === 'empty' ? 'A folder needs a name.' : 'There is already a folder called "' + r.name + '".'; return; }
+  galleryCollSave(s);
+  galleryFolder = r.name;
+  note.textContent = '';
+  galleryRender();
+});
+document.getElementById('galleryDeleteFolderBtn').addEventListener('click', () => {
+  if (galleryFolder === null) return;
+  if (!window.confirm('Delete the folder "' + galleryFolder + '"?\nThe models in it are NOT deleted. They go back to the top level.')) return;
+  const s = galleryCollLoad();
+  galleryCollDelete(s, galleryFolder);
+  galleryCollSave(s);
+  galleryFolder = null;
+  galleryRender();
+});
 document.getElementById('galleryWelcomeBtn').addEventListener('click', galleryOpenUI);
 document.getElementById('galleryBtn').addEventListener('click', galleryOpenUI);
 document.getElementById('gallerySaveCurrentBtn').addEventListener('click', async () => {
@@ -4997,6 +5291,7 @@ async function ldjBuildBackup(includePictures) {
     descriptions: await getAllDescriptions(),
     annotations: annotLoadAll(),
     modelSizes: ldjLoadModelSizes(),
+    galleryCollections: galleryCollLoad(),
     settings: {},
     pictures: []
   };
@@ -5013,7 +5308,7 @@ async function ldjBuildBackup(includePictures) {
 // Puts a backup back. It MERGES: anything already saved on this phone that is
 // newer is kept, so restoring can never overwrite work done since.
 async function ldjRestorePayload(payload) {
-  const out = { descriptions: 0, keptDescriptions: 0, annotModels: 0, keptAnnot: 0, sizes: 0, pictures: 0, keptPictures: 0 };
+  const out = { descriptions: 0, keptDescriptions: 0, annotModels: 0, keptAnnot: 0, sizes: 0, pictures: 0, keptPictures: 0, folders: 0 };
   const existing = new Map((await getAllDescriptions()).map((d) => [d.fileName, d]));
   for (const d of (Array.isArray(payload.descriptions) ? payload.descriptions : [])) {
     if (!d || !d.fileName) continue;
@@ -5034,6 +5329,17 @@ async function ldjRestorePayload(payload) {
   const inSizes = (payload.modelSizes && typeof payload.modelSizes === 'object') ? payload.modelSizes : {};
   Object.keys(inSizes).forEach((n) => { if (inSizes[n] > 0 && !(sizes[n] > 0)) { sizes[n] = inSizes[n]; out.sizes++; } });
   if (out.sizes) { try { localStorage.setItem(MODEL_SIZES_KEY, JSON.stringify(sizes)); } catch (e) { /* ignore */ } }
+  const inColl = (payload.galleryCollections && typeof payload.galleryCollections === 'object') ? payload.galleryCollections : null;
+  if (inColl) {
+    const cs = galleryCollLoad();
+    (Array.isArray(inColl.collections) ? inColl.collections : []).forEach((n) => { if (typeof n === 'string' && galleryCollAdd(cs, n).ok) out.folders++; });
+    const incomingAssign = (inColl.assign && typeof inColl.assign === 'object') ? inColl.assign : {};
+    Object.keys(incomingAssign).forEach((k) => {
+      const target = galleryCollFind(cs, incomingAssign[k]);
+      if (target && !(k in cs.assign)) cs.assign[k] = target;     // never moves a model you already filed
+    });
+    galleryCollSave(cs);
+  }
   const settings = (payload.settings && typeof payload.settings === 'object') ? payload.settings : {};
   Object.keys(settings).forEach((k) => {
     if (LDJ_SETTING_KEYS.indexOf(k) === -1) return;
@@ -5057,7 +5363,8 @@ function ldjRestoreSummary(o) {
   const parts = [];
   parts.push('Restored: ' + o.descriptions + ' description' + (o.descriptions === 1 ? '' : 's') + ', ' +
     o.annotModels + ' model' + (o.annotModels === 1 ? '' : 's') + ' with numbered points, ' +
-    o.sizes + ' real size' + (o.sizes === 1 ? '' : 's') + ', ' + o.pictures + ' picture' + (o.pictures === 1 ? '' : 's') + '.');
+    o.sizes + ' real size' + (o.sizes === 1 ? '' : 's') + ', ' + o.pictures + ' picture' + (o.pictures === 1 ? '' : 's') +
+    (o.folders ? ', ' + o.folders + ' gallery folder' + (o.folders === 1 ? '' : 's') : '') + '.');
   const kept = o.keptDescriptions + o.keptAnnot + o.keptPictures;
   if (kept) parts.push(kept + ' item' + (kept === 1 ? ' was' : 's were') + ' already on this phone (newer or identical), so they were kept.');
   return parts.join('\n');
@@ -5241,6 +5548,7 @@ function ldjAfterRestore() {
   if (currentFileName) loadDescriptionForCurrentFile();
   if (currentModel) { applySavedModelSize(currentModel); annotOnModelChanged(); rulerOnModelChanged(); }
   bgLoadRows().then(() => { bgApply(); renderBgPanel(); });
+  galleryRender();
   ldjRefreshBackupPanel();
 }
 
@@ -5268,7 +5576,7 @@ backupRestoreInput.addEventListener('change', (e) => {
     try {
       const payload = JSON.parse(evt.target.result);
       const has = payload && typeof payload === 'object' &&
-        (Array.isArray(payload.descriptions) || payload.annotations || payload.modelSizes || Array.isArray(payload.pictures));
+        (Array.isArray(payload.descriptions) || payload.annotations || payload.modelSizes || payload.galleryCollections || Array.isArray(payload.pictures));
       if (!has) { note.textContent = 'That file is not a backup from this app.'; return; }
       const out = await ldjRestorePayload(payload);
       note.textContent = ldjRestoreSummary(out);
