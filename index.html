@@ -592,15 +592,29 @@
   }
   #galleryStorage { white-space: pre-line; padding: 8px 16px 0; font-size: 12px; color: var(--text-secondary); line-height: 1.5; flex-shrink: 0; }
   #galleryNote { padding: 2px 16px 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; flex-shrink: 0; min-height: 4px; }
+  #galleryBody { position: relative; flex: 1; min-height: 0; display: flex; }
   #galleryGrid {
-    flex: 1; overflow-y: auto; padding: 12px 16px 28px;
+    flex: 1; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 12px 34px 28px 16px;
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start;
+    /* Every row is exactly as tall as its tiles. Without this, once there were many
+       models the browser squeezed ALL the rows to fit the screen height: every picture
+       was cut in half and there was nothing left to scroll. */
+    grid-auto-rows: max-content;
+    scrollbar-width: none;
   }
+  #galleryGrid::-webkit-scrollbar { display: none; }
+  /* A scroll handle you can see and drag, at the side of the screen. */
+  #galleryScroll { position: absolute; top: 8px; bottom: 8px; right: 2px; width: 30px; display: none; touch-action: none; }
+  #galleryScroll.show { display: block; }
+  #galleryScroll::before { content: ''; position: absolute; top: 0; bottom: 0; right: 12px; width: 3px; border-radius: 2px; background: rgba(128,128,128,0.28); }
+  #galleryScrollThumb { position: absolute; top: 0; right: 7px; width: 13px; border-radius: 7px; background: rgba(128,128,128,0.8); box-shadow: 0 0 0 1px rgba(255,255,255,0.35); }
+  #galleryScrollThumb::before { content: ''; position: absolute; top: -8px; bottom: -8px; left: -14px; right: -7px; }
   .gal-card { position: relative; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 12px; overflow: hidden; cursor: pointer; }
   .gal-card:active { opacity: 0.8; }
   .gal-thumb {
     width: 100%; aspect-ratio: 1 / 1;
-    background-color: var(--icon-bg); background-size: cover; background-position: center;
+    background-color: var(--icon-bg); background-size: contain; background-repeat: no-repeat; background-position: center;
     display: flex; align-items: center; justify-content: center;
     font-size: 30px; color: var(--text-muted);
   }
@@ -624,7 +638,7 @@
   #galleryFolderBar { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 16px 0; flex-shrink: 0; }
   #galleryFolderBar button { background: var(--icon-bg); color: var(--icon-text); border: 1px solid var(--icon-border); border-radius: 9px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; font-family: inherit; }
   .gal-folder .gal-mosaic { width: 100%; aspect-ratio: 1 / 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; background: var(--icon-border); }
-  .gal-mosaic div { background-size: cover; background-position: center; background-color: var(--icon-bg); }
+  .gal-mosaic div { background-size: contain; background-repeat: no-repeat; background-position: center; background-color: var(--icon-bg); }
   .gal-move { position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
   #galleryMoveSheet { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 53; display: none; align-items: flex-end; background: rgba(0,0,0,0.45); }
   #galleryMoveSheet.open { display: flex; }
@@ -954,7 +968,7 @@
   <button type="button" id="backupWelcomeBtn">💾 Backup &amp; restore</button>
   <button type="button" id="welcomePicsBtn">🖼 Upload-screen pictures</button>
   <button type="button" id="updateAppBtn">⟳ Check for app update</button>
-  <div id="appVersionLabel">Version v59</div>
+  <div id="appVersionLabel">Version v60</div>
 </div>
 
 <div id="topbar">
@@ -1246,7 +1260,10 @@
   </div>
   <div id="galleryStorage"></div>
   <div id="galleryNote"></div>
-  <div id="galleryGrid"></div>
+  <div id="galleryBody">
+    <div id="galleryGrid"></div>
+    <div id="galleryScroll"><div id="galleryScrollThumb"></div></div>
+  </div>
 </div>
 
 <!-- Backup and protection panel -->
@@ -1364,7 +1381,7 @@ import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const container = document.getElementById('canvas-container');
-const APP_VERSION = 'v59';
+const APP_VERSION = 'v60';
 let ldjPersisted = null;   // has the browser promised not to clear this app's data? (true / false / null = unknown)
 // True while background pictures are showing; the 3D scene then becomes see-through.
 let bgSlideshowActive = false;
@@ -4807,6 +4824,8 @@ async function galleryUpdateStorage() {
   let text = galleryRows.length + ' model' + (galleryRows.length === 1 ? '' : 's') + ' saved here · ' + formatFileSize(total);
   const free = await galleryFreeSpace();
   if (isFinite(free)) text += ' · about ' + formatFileSize(Math.max(0, free)) + ' still free for the app';
+  const stale = galleryRows.filter((r) => !r.thumb || r.thumbV !== 2).length;
+  if (stale) text += '\n' + stale + ' preview' + (stale === 1 ? '' : 's') + ' will be redrawn, complete, the next time you open ' + (stale === 1 ? 'that model' : 'each of those models') + '.';
   text += '\nSaved models use phone storage. If the phone gets very full, the browser can erase everything this app has saved, so keep a backup (💾).';
   el.textContent = text;
 }
@@ -4971,7 +4990,62 @@ function galleryRender() {
   view.folders.forEach((f) => grid.appendChild(galleryFolderTile(f)));
   view.models.forEach((rec) => grid.appendChild(galleryModelCard(rec)));
   galleryUpdateStorage();
+  requestAnimationFrame(galleryUpdateScroll);
 }
+
+// ----- the scroll handle at the side -----
+// Where the handle sits for the current scroll position (pure arithmetic).
+function galleryScrollMetrics(scrollTop, scrollHeight, clientHeight, trackHeight) {
+  const overflow = scrollHeight - clientHeight;
+  if (!(overflow > 2) || !(trackHeight > 0)) return { show: false, thumbH: 0, thumbTop: 0, overflow: 0, maxTop: 0 };
+  const thumbH = Math.min(trackHeight, Math.max(48, trackHeight * clientHeight / scrollHeight));
+  const maxTop = trackHeight - thumbH;
+  const frac = Math.min(1, Math.max(0, scrollTop / overflow));
+  return { show: true, thumbH, thumbTop: maxTop * frac, overflow, maxTop };
+}
+// Dragging the handle by dy pixels scrolls the list by the matching amount.
+function galleryScrollTopFromThumb(startScrollTop, dy, m) {
+  if (!m.show || m.maxTop <= 0) return startScrollTop;
+  return Math.min(m.overflow, Math.max(0, startScrollTop + dy * (m.overflow / m.maxTop)));
+}
+function galleryUpdateScroll() {
+  const grid = document.getElementById('galleryGrid');
+  const track = document.getElementById('galleryScroll');
+  const thumb = document.getElementById('galleryScrollThumb');
+  const m = galleryScrollMetrics(grid.scrollTop, grid.scrollHeight, grid.clientHeight, track.clientHeight || (grid.clientHeight - 16));
+  track.classList.toggle('show', m.show);
+  if (!m.show) return;
+  thumb.style.height = m.thumbH + 'px';
+  thumb.style.transform = 'translateY(' + m.thumbTop + 'px)';
+}
+(function wireGalleryScroll() {
+  const grid = document.getElementById('galleryGrid');
+  const track = document.getElementById('galleryScroll');
+  const thumb = document.getElementById('galleryScrollThumb');
+  let drag = null;
+  grid.addEventListener('scroll', galleryUpdateScroll, { passive: true });
+  window.addEventListener('resize', galleryUpdateScroll);
+  thumb.addEventListener('pointerdown', (e) => {
+    drag = { id: e.pointerId, y: e.clientY, top: grid.scrollTop };
+    try { thumb.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  thumb.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const m = galleryScrollMetrics(grid.scrollTop, grid.scrollHeight, grid.clientHeight, track.clientHeight);
+    grid.scrollTop = galleryScrollTopFromThumb(drag.top, e.clientY - drag.y, m);
+  });
+  const end = () => { drag = null; };
+  thumb.addEventListener('pointerup', end);
+  thumb.addEventListener('pointercancel', end);
+  // Tapping the track above or below the handle moves one page that way.
+  track.addEventListener('pointerdown', (e) => {
+    if (e.target === thumb) return;
+    const r = thumb.getBoundingClientRect();
+    grid.scrollBy({ top: (e.clientY < r.top ? -1 : 1) * grid.clientHeight * 0.9, behavior: 'smooth' });
+  });
+})();
 
 // ----- moving a model into a folder -----
 function galleryCloseMoveSheet() { document.getElementById('galleryMoveSheet').classList.remove('open'); }
@@ -5025,6 +5099,7 @@ function galleryOpenUI() {
   closeAllPanels();
   navOnGalleryOpened();
   galleryOverlay.classList.add('open');
+  requestAnimationFrame(galleryUpdateScroll);
   renderingPaused = true;                    // the 3D view is hidden behind the gallery
   document.getElementById('galleryNote').textContent = '';
   galleryFolder = null;
