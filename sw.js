@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fossil-viewer-v60';
+const CACHE_NAME = 'fossil-viewer-v61';
 
 const URLS_TO_CACHE = [
   './',
@@ -20,6 +20,9 @@ self.addEventListener('install', (event) => {
       await cache.addAll(URLS_TO_CACHE).catch((err) => {
         console.warn('Some assets failed to pre-cache:', err);
       });
+      // The background scenes are a separate file. If it hasn't been uploaded yet,
+      // that must never stop the rest of the app from installing.
+      try { await cache.add('./scenes.json'); } catch (e) { console.warn('scenes.json not cached yet:', e); }
       // Also explicitly cache the actual page URL the browser will request
       // when opening the app fresh, since that can differ in exact form
       // from the relative './' and './index.html' entries above.

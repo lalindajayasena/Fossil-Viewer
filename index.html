@@ -646,6 +646,10 @@
   #galleryMoveTitle { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; overflow-wrap: anywhere; }
   #galleryMoveList button, #galleryMoveCancel { display: block; width: 100%; text-align: left; padding: 12px 10px; margin-top: 6px; border: 1px solid var(--icon-border); border-radius: 10px; background: var(--icon-bg); color: var(--icon-text); font-size: 14px; font-family: inherit; }
   #galleryMoveCancel { text-align: center; font-weight: 600; margin-top: 12px; }
+  #bgBuiltinGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .bg-scene { position: relative; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,0.85); cursor: pointer; }
+  .bg-scene span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 4px 4px; font-size: 10px; line-height: 1.2; color: #fff; text-align: center; background: linear-gradient(transparent, rgba(0,0,0,0.75)); }
+  .bg-scene.off { opacity: 0.35; filter: grayscale(1); border-color: var(--icon-border); }
   #toast {
     position: fixed;
     top: 14px;
@@ -968,7 +972,7 @@
   <button type="button" id="backupWelcomeBtn">💾 Backup &amp; restore</button>
   <button type="button" id="welcomePicsBtn">🖼 Upload-screen pictures</button>
   <button type="button" id="updateAppBtn">⟳ Check for app update</button>
-  <div id="appVersionLabel">Version v60</div>
+  <div id="appVersionLabel">Version v61</div>
 </div>
 
 <div id="topbar">
@@ -1132,6 +1136,12 @@
     <div id="bgSharedThumbs"></div>
   </div>
   <button type="button" class="btn" id="bgClearBtn" style="margin-top:12px;">Remove all pictures</button>
+  <div class="ruler-section-title">Built-in prehistoric scenes</div>
+  <label style="display:flex; align-items:flex-start; gap:8px; font-size:13px; color:var(--icon-text); margin-top:8px; line-height:1.4;">
+    <input type="checkbox" id="bgBuiltinOn" style="margin-top:3px;"> Show them, in random order, behind models that have no pictures of their own
+  </label>
+  <div class="ruler-help" id="bgBuiltinHelp"></div>
+  <div id="bgBuiltinGrid"></div>
   <div id="bgNote"></div>
 </div>
 
@@ -1381,7 +1391,7 @@ import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const container = document.getElementById('canvas-container');
-const APP_VERSION = 'v60';
+const APP_VERSION = 'v61';
 let ldjPersisted = null;   // has the browser promised not to clear this app's data? (true / false / null = unknown)
 // True while background pictures are showing; the 3D scene then becomes see-through.
 let bgSlideshowActive = false;
@@ -3341,8 +3351,10 @@ const bgSlideshowEl = document.getElementById('bgSlideshow');
 const bgLayerA = document.getElementById('bgLayerA');
 const bgLayerB = document.getElementById('bgLayerB');
 
-let bgSettings = { enabled: true, interval: 10, dim: 20 };
+let bgSettings = { enabled: true, interval: 10, dim: 20, builtinOn: true, builtinOff: [] };
 try { Object.assign(bgSettings, JSON.parse(localStorage.getItem(BG_SETTINGS_KEY) || '{}')); } catch (e) { /* defaults */ }
+if (!Array.isArray(bgSettings.builtinOff)) bgSettings.builtinOff = [];
+bgSettings.builtinOn = bgSettings.builtinOn !== false;
 function saveBgSettings() {
   try { localStorage.setItem(BG_SETTINGS_KEY, JSON.stringify(bgSettings)); } catch (e) { /* ignore */ }
 }
@@ -3438,6 +3450,129 @@ function bgStartTimer() {
     bgTimer = setInterval(() => bgShowIndex(bgIndex + 1), bgSettings.interval * 1000);
   }
 }
+// ---------- BUILT-IN PREHISTORIC SCENES ----------
+// Nine prehistoric landscapes (from scenes.json, which sits next to index.html)
+// that appear behind a model, in random order, whenever that model has no
+// pictures of its own. Decoration only: pictures you add yourself always win.
+let builtinScenes = [];              // { id, name, blob, url }
+let builtinLoadState = 'loading';    // 'loading' | 'ready' | 'missing'
+let bgBuiltinKey = '';               // which model / selection the current random order belongs to
+let bgBuiltinOrder = [];
+const builtinThumbUrls = new Map();
+let builtinThumbsPromise = null;
+
+function bgShuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+// The scenes to show right now. The random order is made once per model (and
+// again whenever you change the selection), so it doesn't reshuffle every time
+// you touch a setting.
+function bgBuiltinItems() {
+  if (!bgSettings.builtinOn || !builtinScenes.length) return [];
+  const scope = currentModel ? 'model:' + currentFileName : 'welcome';
+  const pool = builtinScenes.filter((s) => bgSettings.builtinOff.indexOf(s.id) === -1);
+  if (!pool.length) return [];
+  const key = scope + '|' + pool.map((s) => s.id).join(',');
+  if (key !== bgBuiltinKey) { bgBuiltinKey = key; bgBuiltinOrder = bgShuffle(pool.map((s) => s.id)); }
+  return bgBuiltinOrder.map((id) => pool.find((s) => s.id === id)).filter(Boolean)
+    .map((s) => ({ id: 'b:' + s.id, name: s.name, url: s.url }));
+}
+// Your own pictures always win; the built-in scenes only fill in when there are none.
+function bgPickItems() {
+  const rows = bgActiveRows();
+  if (rows.length) return rows.map((r) => ({ id: r.id, name: r.name, url: bgUrl(r) }));
+  return bgBuiltinItems();
+}
+// Tapping a scene in the panel: the new "left out" list, or null if that would leave none at all.
+function builtinNextOff(off, id, allIds) {
+  const next = off.indexOf(id) === -1 ? off.concat([id]) : off.filter((x) => x !== id);
+  return allIds.filter((x) => next.indexOf(x) === -1).length === 0 ? null : next;
+}
+function builtinHash(str) {
+  let h = 0;
+  for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+// A scene for decoration (the same one each time for the same name).
+function builtinSceneFor(name) {
+  return builtinScenes.length ? builtinScenes[builtinHash(name) % builtinScenes.length] : null;
+}
+async function builtinLoad() {
+  try {
+    const res = await fetch('scenes.json');
+    if (!res.ok) throw new Error('not found');
+    const data = await res.json();
+    const list = (data && Array.isArray(data.scenes)) ? data.scenes : [];
+    builtinScenes = list
+      .filter((s) => s && typeof s.id === 'string' && typeof s.name === 'string' && typeof s.dataUrl === 'string' && s.dataUrl.indexOf('data:image/') === 0)
+      .map((s) => { const blob = ldjDataUrlToBlob(s.dataUrl); return { id: s.id, name: s.name, blob, url: URL.createObjectURL(blob) }; });
+    builtinLoadState = builtinScenes.length ? 'ready' : 'missing';
+  } catch (e) {
+    builtinLoadState = 'missing';
+  }
+  bgApply();
+  renderBgPanel();
+  if (galleryIsOpen()) galleryRender();
+}
+// Small copies for the panel and the gallery, so they don't each decode a full-size scene.
+function builtinEnsureThumbs() {
+  if (!builtinScenes.length) return Promise.resolve();
+  if (builtinThumbsPromise) return builtinThumbsPromise;
+  builtinThumbsPromise = (async () => {
+    for (const s of builtinScenes) {
+      if (builtinThumbUrls.has(s.id)) continue;
+      try {
+        const bmp = await createImageBitmap(s.blob, { resizeWidth: 240, resizeQuality: 'medium' });
+        const c = document.createElement('canvas');
+        c.width = bmp.width; c.height = bmp.height;
+        c.getContext('2d').drawImage(bmp, 0, 0);
+        if (bmp.close) bmp.close();
+        const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.75));
+        c.width = c.height = 1;
+        if (blob) builtinThumbUrls.set(s.id, URL.createObjectURL(blob));
+      } catch (e) { /* the full picture is used instead */ }
+    }
+  })();
+  return builtinThumbsPromise;
+}
+function builtinThumbUrl(s) { return builtinThumbUrls.get(s.id) || s.url; }
+function renderBuiltinGrid() {
+  const grid = document.getElementById('bgBuiltinGrid');
+  const help = document.getElementById('bgBuiltinHelp');
+  document.getElementById('bgBuiltinOn').checked = !!bgSettings.builtinOn;
+  grid.innerHTML = '';
+  if (builtinLoadState !== 'ready') {
+    help.textContent = builtinLoadState === 'loading'
+      ? 'Loading the scenes…'
+      : 'The scenes file (scenes.json) was not found. Upload it to the same place as index.html, then tap "⟳ Check for app update" on the start screen.';
+    return;
+  }
+  const included = builtinScenes.filter((s) => bgSettings.builtinOff.indexOf(s.id) === -1).length;
+  help.textContent = 'Tap a scene to include it or leave it out. ' + included + ' of ' + builtinScenes.length + ' included.';
+  builtinScenes.forEach((s) => {
+    const tile = document.createElement('div');
+    tile.className = 'bg-scene' + (bgSettings.builtinOff.indexOf(s.id) !== -1 ? ' off' : '');
+    tile.style.backgroundImage = 'url("' + builtinThumbUrl(s) + '")';
+    const label = document.createElement('span');
+    label.textContent = s.name;
+    tile.appendChild(label);
+    tile.addEventListener('click', () => {
+      const next = builtinNextOff(bgSettings.builtinOff, s.id, builtinScenes.map((x) => x.id));
+      if (!next) { showToast('Keep at least one scene, or switch the built-in scenes off.', 3000); return; }
+      bgSettings.builtinOff = next;
+      saveBgSettings();
+      bgApply();
+      renderBuiltinGrid();
+    });
+    grid.appendChild(tile);
+  });
+}
+
 function updateBgPauseBtn() {
   const btn = document.getElementById('bgPauseBtn');
   if (!btn) return;
@@ -3447,9 +3582,8 @@ function updateBgPauseBtn() {
 }
 
 function bgApply() {
-  const rows = bgActiveRows();
-  bgItems = rows.map((r) => ({ id: r.id, name: r.name, url: bgUrl(r) }));
-  const signature = rows.map((r) => r.id).join(',');
+  bgItems = bgPickItems();
+  const signature = bgItems.map((i) => i.id).join(',');
   const signatureChanged = signature !== bgSignature;
   if (signatureChanged) { bgSignature = signature; bgIndex = 0; }   // different set: start from the first picture
   const wasActive = bgSlideshowActive;
@@ -3473,6 +3607,7 @@ document.addEventListener('visibilitychange', () => {
 // Called when a model finishes loading: switch from the upload-screen pictures
 // to that model's own pictures.
 function bgOnModelChanged() {
+  bgBuiltinKey = '';          // a new model gets a fresh random order of scenes
   bgPanelScope = currentModel ? 'model' : 'welcome';
   bgApply();
   renderBgPanel();
@@ -3580,6 +3715,7 @@ function renderBgPanel() {
     note = 'Pictures for this model:\n' + (currentFileName || '');
     if (!own.length && shared.length) note += '\nIt has none of its own yet, so the shared pictures below are showing.';
   }
+  if (bgActiveRows().length === 0 && bgSettings.builtinOn && builtinScenes.length) note += '\nNo pictures of your own here yet, so the built-in prehistoric scenes are showing.';
   document.getElementById('bgScopeNote').textContent = note;
   document.getElementById('bgCountNote').textContent =
     own.length + ' of ' + BG_MAX_IMAGES + ' pictures saved for ' + (isWelcome ? 'the upload screen' : 'this model');
@@ -3596,6 +3732,7 @@ function renderBgPanel() {
   } else {
     sharedBox.style.display = 'none';
   }
+  renderBuiltinGrid();
 }
 
 function syncBgControls() {
@@ -3645,6 +3782,7 @@ function openBgPanel(scope) {
   document.getElementById('bgBtn').classList.add('active');
   document.getElementById('bgNote').textContent = '';
   renderBgPanel();
+  builtinEnsureThumbs().then(renderBuiltinGrid);
 }
 
 const bgFileInput = document.getElementById('bgFileInput');
@@ -3652,6 +3790,12 @@ bgFileInput.addEventListener('click', () => { bgFileInput.value = ''; });
 bgFileInput.addEventListener('change', (e) => { bgHandleFiles(e.target.files); });
 wirePressAnimation(bgFileInput);
 
+document.getElementById('bgBuiltinOn').addEventListener('change', (e) => {
+  bgSettings.builtinOn = e.target.checked;
+  saveBgSettings();
+  bgApply();
+  renderBgPanel();
+});
 document.getElementById('bgEnabled').addEventListener('change', (e) => {
   bgSettings.enabled = e.target.checked;
   saveBgSettings();
@@ -3695,6 +3839,7 @@ document.getElementById('bgPauseBtn').addEventListener('click', () => {
 
 // Restore saved pictures on every start.
 bgLoadRows().then(() => { syncBgControls(); bgApply(); renderBgPanel(); });
+builtinLoad();
 
 // ---------- RULER ----------
 // A transparent, movable ruler in cm and mm. Once a model's real size is saved,
@@ -4901,7 +5046,16 @@ function galleryModelCard(rec) {
   thumb.className = 'gal-thumb';
   const url = galleryThumbUrl(rec);
   if (url) thumb.style.backgroundImage = 'url("' + url + '")';
-  else thumb.textContent = '🦴';
+  else {
+    // No preview drawn yet: a prehistoric scene (always the same one for the same name), with a bone on top.
+    const scene = builtinSceneFor(rec.name);
+    if (scene) {
+      thumb.style.backgroundImage = 'linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), url("' + builtinThumbUrl(scene) + '")';
+      thumb.style.backgroundSize = 'cover';
+      thumb.style.color = '#fff';
+    }
+    thumb.textContent = '🦴';
+  }
   const move = document.createElement('button');
   move.type = 'button';
   move.className = 'gal-move';
@@ -4940,6 +5094,11 @@ function galleryFolderTile(f) {
     const cell = document.createElement('div');
     const u = f.preview[i] ? galleryThumbUrl(f.preview[i]) : null;
     if (u) cell.style.backgroundImage = 'url("' + u + '")';
+    else if (f.count === 0 && builtinScenes.length) {          // an empty folder shows four prehistoric scenes
+      const sc = builtinScenes[(builtinHash(f.name) + i) % builtinScenes.length];
+      cell.style.backgroundImage = 'url("' + builtinThumbUrl(sc) + '")';
+      cell.style.backgroundSize = 'cover';
+    }
     mosaic.appendChild(cell);
   }
   const info = document.createElement('div');
@@ -5106,6 +5265,7 @@ function galleryOpenUI() {
   document.getElementById('galleryFilter').value = '';
   galleryRender();
   galleryLoadRows().then(galleryRender);
+  builtinEnsureThumbs().then(() => { if (galleryIsOpen()) galleryRender(); });
 }
 function galleryCloseUI() {
   galleryCloseMoveSheet();
