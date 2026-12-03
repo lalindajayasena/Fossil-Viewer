@@ -650,6 +650,8 @@
   .bg-scene { position: relative; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,0.85); cursor: pointer; }
   .bg-scene span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 4px 4px; font-size: 10px; line-height: 1.2; color: #fff; text-align: center; background: linear-gradient(transparent, rgba(0,0,0,0.75)); }
   .bg-scene.off { opacity: 0.35; filter: grayscale(1); border-color: var(--icon-border); }
+  .tap-ripple { position: fixed; z-index: 40; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); pointer-events: none; animation: tapRipple 0.65s ease-out forwards; }
+  @keyframes tapRipple { from { transform: scale(0.4); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
   #toast {
     position: fixed;
     top: 14px;
@@ -972,7 +974,7 @@
   <button type="button" id="backupWelcomeBtn">💾 Backup &amp; restore</button>
   <button type="button" id="welcomePicsBtn">🖼 Upload-screen pictures</button>
   <button type="button" id="updateAppBtn">⟳ Check for app update</button>
-  <div id="appVersionLabel">Version v61</div>
+  <div id="appVersionLabel">Version v62</div>
 </div>
 
 <div id="topbar">
@@ -1391,13 +1393,14 @@ import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const container = document.getElementById('canvas-container');
-const APP_VERSION = 'v61';
+const APP_VERSION = 'v62';
 let ldjPersisted = null;   // has the browser promised not to clear this app's data? (true / false / null = unknown)
 // True while background pictures are showing; the 3D scene then becomes see-through.
 let bgSlideshowActive = false;
 // Rendering bookkeeping, declared up here because early setup code touches it.
 let lastActivityAt = performance.now();   // last touch / tap / change, used for on-demand rendering
 let shadowDirty = true;                   // the shadow map needs recomputing
+let rotationPivot = null;                 // world point the model turns around after a double-tap; null = the model's own centre
 // Shadows are OFF unless switched on in the 🎨 panel. With them on, the shadow
 // picture is only refreshed once the model stops moving, so while rotating, an
 // out-of-date shadow was painted onto the model as dark patches.
@@ -1649,8 +1652,12 @@ function handleDragRotate(dx, dy) {
 
   // Rotate around the model's own visual center, not its local origin,
   // so it spins in place rather than swinging around a corner.
-  _dragBox.setFromObject(currentModel);
-  _dragBox.getCenter(_dragCenter);
+  if (rotationPivot) {
+    _dragCenter.copy(rotationPivot);        // the spot you double-tapped stays put while everything turns around it
+  } else {
+    _dragBox.setFromObject(currentModel);
+    _dragBox.getCenter(_dragCenter);
+  }
 
   currentModel.position.sub(_dragCenter);
   currentModel.position.applyQuaternion(_yawQ).applyQuaternion(_pitchQ);
@@ -1962,6 +1969,7 @@ function clearCurrentModel() {
       }
     });
     currentModel = null;
+    rotationPivot = null;
     renderer.renderLists.dispose();
   }
 }
@@ -2023,6 +2031,7 @@ function frameModel(object) {
   );
   camera.lookAt(newCenter);
   controls.target.copy(newCenter);
+  rotationPivot = null;
   controls.update();
 }
 
@@ -2226,6 +2235,7 @@ function applyView(index) {
 
   camera.lookAt(center);
   controls.target.copy(center);
+  rotationPivot = null;
   controls.update();
 
   viewCycleBtn.textContent = view.icon;
@@ -2260,12 +2270,34 @@ function getModelPointFromTap(clientX, clientY) {
   return intersects.length > 0 ? intersects[0].point.clone() : null;
 }
 
+// Two quick taps close together. Generous enough for a real thumb: a quarter-second
+// strict window with a tiny radius made it miss often.
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_PX = 35;
+function isDoubleTap(now, x, y, lastTime, lastX, lastY) {
+  return lastTime > 0 && now - lastTime < DOUBLE_TAP_MS && Math.hypot(x - lastX, y - lastY) < DOUBLE_TAP_PX;
+}
+// A small ring where the double-tap landed, so you can see it was noticed.
+function showTapRipple(x, y) {
+  const r = document.createElement('div');
+  r.className = 'tap-ripple';
+  r.style.left = x + 'px';
+  r.style.top = y + 'px';
+  document.body.appendChild(r);
+  setTimeout(() => r.remove(), 700);
+}
 function handleDoubleTap(clientX, clientY) {
+  showTapRipple(clientX, clientY);
   const point = getModelPointFromTap(clientX, clientY);
-  if (point) {
-    controls.target.copy(point);
-    controls.update();
+  if (!point) {
+    showToast('Double-tap directly on the model to turn it around that spot.', 2400);
+    return;
   }
+  // Look at that spot AND turn the model around it from now on.
+  controls.target.copy(point);
+  rotationPivot = point.clone();
+  controls.update();
+  markActive();
 }
 
 renderer.domElement.addEventListener('touchstart', (e) => {
@@ -2299,7 +2331,7 @@ renderer.domElement.addEventListener('touchend', (e) => {
   const distFromLastTap = Math.sqrt(dx * dx + dy * dy);
 
   // Require two quick taps close together in both time AND position
-  if (now - lastTapTime < 300 && distFromLastTap < 25) {
+  if (isDoubleTap(now, touch.clientX, touch.clientY, lastTapTime, lastTapX, lastTapY)) {
     handleDoubleTap(touch.clientX, touch.clientY);
     lastTapTime = 0; // reset so a third quick tap doesn't immediately re-trigger
   } else {
@@ -5869,7 +5901,7 @@ let renderingPaused = false;
 const ACTIVE_WINDOW_MS = 1500;
 const IDLE_FRAME_MS = 1000;
 let lastIdleRenderAt = 0;
-['pointerdown', 'pointermove', 'pointerup', 'wheel', 'touchstart', 'touchmove', 'keydown', 'input', 'change', 'click']
+['pointerdown', 'pointermove', 'pointerup', 'wheel', 'touchstart', 'touchmove', 'touchend', 'keydown', 'input', 'change', 'click']
   .forEach((evt) => window.addEventListener(evt, markActive, { capture: true, passive: true }));
 
 // Shadows only need recomputing when the model has moved, and not while a
