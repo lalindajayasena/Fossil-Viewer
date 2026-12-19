@@ -966,9 +966,9 @@
   <div id="centerUploadTitle">LDJ 3D Viewer</div>
   <div class="upload-btn-wrap" id="centerUploadWrap">
     <button type="button" class="btn" id="centerUploadBtn">Upload 3D Object</button>
-    <input type="file" class="upload-input-overlay" id="fileInputCenter" accept=".stl,.obj,.ply,.glb,.gltf">
+    <input type="file" class="upload-input-overlay" id="fileInputCenter" accept=".stl,.obj,.mtl,.jpg,.jpeg,.png,.webp,.ply,.glb,.gltf" multiple>
   </div>
-  <div id="centerUploadHint">Supports STL, OBJ, PLY, GLB</div>
+  <div id="centerUploadHint">Supports STL, OBJ + MTL + JPG, PLY, GLB</div>
   <div id="centerUploadMsg"></div>
   <button type="button" id="galleryWelcomeBtn">📚 My models</button>
   <button type="button" id="backupWelcomeBtn">💾 Backup &amp; restore</button>
@@ -984,9 +984,9 @@
   </div>
   <div class="upload-btn-wrap" id="topbarUploadWrap">
     <button type="button" class="btn" id="topbarUploadBtn">Upload 3D Object</button>
-    <input type="file" class="upload-input-overlay" id="fileInputTopbar" accept=".stl,.obj,.ply,.glb,.gltf">
+    <input type="file" class="upload-input-overlay" id="fileInputTopbar" accept=".stl,.obj,.mtl,.jpg,.jpeg,.png,.webp,.ply,.glb,.gltf" multiple>
   </div>
-  <div id="status">No file loaded. Supports STL, OBJ, PLY, GLB.</div>
+  <div id="status">No file loaded. Supports STL, OBJ + MTL + JPG, PLY, GLB.</div>
 
   <div id="toolRow" style="margin-top:10px; display:none;">
     <button class="btn-icon" id="flipXBtn" title="Flip horizontal">↔</button>
@@ -1363,7 +1363,7 @@
 <button type="button" id="bgPauseBtn" title="Pause background pictures">❚❚</button>
 <div class="upload-btn-wrap" id="floatingUploadWrap">
   <button type="button" class="btn" id="floatingUploadBtn" title="Upload a different 3D object">📤<span class="upload-btn-label"> Upload</span></button>
-  <input type="file" class="upload-input-overlay" id="fileInputFloating" accept=".stl,.obj,.ply,.glb,.gltf">
+  <input type="file" class="upload-input-overlay" id="fileInputFloating" accept=".stl,.obj,.mtl,.jpg,.jpeg,.png,.webp,.ply,.glb,.gltf" multiple>
 </div>
 
 <!-- Full-screen description reader overlay -->
@@ -1389,6 +1389,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -3153,7 +3154,7 @@ function setStatus(text) {
   }
 }
 
-function loadFile(file) {
+function loadFile(file, companionFiles = []) {
   const name = file.name.toLowerCase();
   const ext = name.substring(name.lastIndexOf('.') + 1);
   const reader = new FileReader();
@@ -3204,19 +3205,60 @@ function loadFile(file) {
     reader.readAsArrayBuffer(file);
 
   } else if (ext === 'obj') {
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
+      // OBJ geometry can refer to a companion MTL material file, which in
+      // turn can refer to JPG/PNG texture images. Keep the selected files
+      // together and resolve those texture filenames to local object URLs.
+      const mtlFile = companionFiles.find((f) => f.name.toLowerCase().endsWith('.mtl'));
       try {
-        const loader = new OBJLoader();
-        const object = loader.parse(e.target.result);
-        object.traverse((child) => {
-          if (child.isMesh) {
-            child.material = defaultMaterial();
-          }
-        });
-        addMeshToScene(object);
-        setStatus('Loaded: ' + file.name);
+        if (mtlFile) {
+          const mtlText = await mtlFile.text();
+          const localFiles = new Map();
+          const objectUrls = [];
+          companionFiles.forEach((f) => {
+            const key = f.name.toLowerCase();
+            if (key !== file.name.toLowerCase() && key !== mtlFile.name.toLowerCase()) {
+              const url = URL.createObjectURL(f);
+              localFiles.set(key, url);
+              objectUrls.push(url);
+            }
+          });
+
+          const manager = new THREE.LoadingManager();
+          const releaseObjectUrls = () => {
+            objectUrls.forEach((url) => URL.revokeObjectURL(url));
+          };
+          manager.onLoad = releaseObjectUrls;
+          manager.onError = releaseObjectUrls;
+          manager.setURLModifier((url) => {
+            let clean = url.split(/[?#]/)[0];
+            try { clean = decodeURIComponent(clean); } catch (err) { /* keep original */ }
+            const baseName = clean.split('/').pop().toLowerCase();
+            return localFiles.get(baseName) || url;
+          });
+
+          const mtlLoader = new MTLLoader(manager);
+          const materials = mtlLoader.parse(mtlText, '');
+          materials.preload();
+
+          const objLoader = new OBJLoader(manager);
+          objLoader.setMaterials(materials);
+          const object = objLoader.parse(e.target.result);
+          addMeshToScene(object);
+          setStatus('Loaded textured model: ' + file.name);
+        } else {
+          // An OBJ without its MTL can still be viewed, but its original
+          // photogrammetry texture/materials cannot be reconstructed.
+          const loader = new OBJLoader();
+          const object = loader.parse(e.target.result);
+          object.traverse((child) => {
+            if (child.isMesh) child.material = defaultMaterial();
+          });
+          addMeshToScene(object);
+          setStatus('Loaded: ' + file.name + ' (no MTL selected; original texture unavailable)');
+        }
       } catch (err) {
-        setStatus('Failed to parse OBJ: ' + err.message);
+        setStatus('Failed to parse textured OBJ: ' + (err && err.message ? err.message : err));
       }
       loadingEl.style.display = 'none';
     };
@@ -3295,10 +3337,12 @@ function loadFile(file) {
 // This avoids relying on a JS-driven click() on a separate hidden input,
 // which could be silently blocked or delayed on some Android browsers.
 function handleFileInputChange(e) {
-  const file = e.target.files[0];
-  if (file) {
+  const selectedFiles = Array.from(e.target.files || []);
+  if (selectedFiles.length) {
+    const objFile = selectedFiles.find((f) => f.name.toLowerCase().endsWith('.obj'));
+    const file = objFile || selectedFiles[0];
     ldjPickerMark('received:' + file.name + ':' + (file.size / (1024 * 1024)).toFixed(1) + ' MB');
-    loadFile(file);
+    loadFile(file, selectedFiles);
   }
   // NOTE: the input is deliberately NOT cleared here. Clearing it right after
   // a pick can invalidate the file on Android before it has been read. It is
@@ -4811,7 +4855,7 @@ function goHome() {
   document.getElementById('floatingUploadWrap').classList.remove('visible');
   document.getElementById('printStatus').style.display = 'none';
   document.getElementById('loading').style.display = 'none';
-  statusEl.textContent = 'No file loaded. Supports STL, OBJ, PLY, GLB.';
+  statusEl.textContent = 'No file loaded. Supports STL, OBJ + MTL + JPG, PLY, GLB.';
   statusEl.style.color = '';
   document.getElementById('centerUploadMsg').textContent = '';
   refreshReadDescButton();
